@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LeadForm from "@/components/LeadForm";
+import LeadList from "@/components/LeadList";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function LeadsPage() {
         <Link href="/">← ダッシュボードへ戻る</Link>
       </header>
       <LeadForm />
+      <LeadList />
     </main>
   );
 }

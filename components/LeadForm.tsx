@@ -3,10 +3,15 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isTRPCClientError } from "@trpc/client";
 import { leadSchema, type LeadInput } from "@/lib/schema";
+import { useTRPC } from "@/lib/trpc/client";
+import type { Lead } from "@/server/leadStore";
 import styles from "@/app/leads/page.module.css";
 
 const yen = new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY" });
+const dateTime = new Intl.DateTimeFormat("ja-JP", { dateStyle: "short", timeStyle: "medium" });
 
 const FIELDS = [
   { key: "name", label: "氏名", type: "text", autoComplete: "name", placeholder: "山田 太郎" },
@@ -14,22 +19,53 @@ const FIELDS = [
   { key: "company", label: "会社名", type: "text", autoComplete: "organization", placeholder: "サンプル株式会社" },
 ] as const;
 
+const FIELD_KEYS = ["name", "email", "company", "budget"] as const;
+
 export default function LeadForm() {
-  const [submitted, setSubmitted] = useState<LeadInput | null>(null);
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const [submitted, setSubmitted] = useState<Lead | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const createLead = useMutation(
+    trpc.leads.create.mutationOptions({
+      onSuccess: () =>
+        // 一覧を再取得させる
+        queryClient.invalidateQueries({ queryKey: trpc.leads.list.queryKey() }),
+    }),
+  );
 
   const {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<LeadInput>({
     resolver: zodResolver(leadSchema),
     reValidateMode: "onBlur",
   });
 
-  // 現時点ではバックエンドに送信せず、画面に表示するだけ
-  const onSubmit = (data: LeadInput) => {
-    setSubmitted(data);
+  const onSubmit = async (data: LeadInput) => {
+    setFormError(null);
+    try {
+      const lead = await createLead.mutateAsync(data);
+      setSubmitted(lead);
+    } catch (err) {
+      // サーバー側のバリデーションエラーは該当フィールドに表示する
+      const fieldErrors = isTRPCClientError(err) ? err.data?.fieldErrors : null;
+      let mapped = false;
+      if (fieldErrors) {
+        for (const key of FIELD_KEYS) {
+          const message = fieldErrors[key];
+          if (message) {
+            setError(key, { type: "server", message });
+            mapped = true;
+          }
+        }
+      }
+      if (!mapped) setFormError("送信に失敗しました。時間をおいて再度お試しください。");
+    }
   };
 
   if (submitted) {
@@ -38,6 +74,8 @@ export default function LeadForm() {
         <p className={styles.success}>送信しました</p>
         <table className={styles.table}>
           <tbody>
+            <tr><th>ID</th><td>{submitted.id}</td></tr>
+            <tr><th>登録日時</th><td>{dateTime.format(new Date(submitted.createdAt))}</td></tr>
             <tr><th>氏名</th><td>{submitted.name}</td></tr>
             <tr><th>メールアドレス</th><td>{submitted.email}</td></tr>
             <tr><th>会社名</th><td>{submitted.company}</td></tr>
@@ -60,6 +98,12 @@ export default function LeadForm() {
 
   return (
     <form className={styles.card} onSubmit={handleSubmit(onSubmit)} noValidate>
+      {formError && (
+        <p className={styles.formError} role="alert">
+          {formError}
+        </p>
+      )}
+
       {FIELDS.map((f) => {
         const error = errors[f.key];
         return (
@@ -104,7 +148,7 @@ export default function LeadForm() {
       </div>
 
       <button type="submit" className={styles.button} disabled={isSubmitting}>
-        送信する
+        {isSubmitting ? "送信中…" : "送信する"}
       </button>
     </form>
   );
