@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getMockData } from "@/lib/mockData";
 import KpiSummary from "@/components/KpiSummary";
 import ImpressionsClicksChart from "@/components/ImpressionsClicksChart";
@@ -12,7 +13,10 @@ export default function Page() {
   return (
     <main className={styles.main}>
       <header className={styles.header}>
-        <h1>营销看板</h1>
+        <div className={styles.titleRow}>
+          <h1>营销看板</h1>
+          <Link href="/leads">リード登録 →</Link>
+        </div>
         <p>
           {campaign} · {range}
         </p>

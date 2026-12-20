@@ -7,6 +7,20 @@
   gap: 20px;
 }
 
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.titleRow a {
+  color: #4c7bf4;
+  font-size: 14px;
+  text-decoration: none;
+}
+
 .header h1 {
   margin: 0 0 4px;
   font-size: 24px;
